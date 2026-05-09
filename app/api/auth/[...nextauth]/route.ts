@@ -7,8 +7,18 @@ export const authOptions: NextAuthOptions = {
     SpotifyProvider({
       clientId: process.env.SPOTIFY_CLIENT_ID ?? "",
       clientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
-      // 権限(scope)を「再生状態の読み取り」まで広げた最強バージョン
-      authorization: "https://accounts.spotify.com/authorize?scope=user-read-email,user-read-private,user-read-currently-playing,user-read-playback-state",
+      // scopeに「user-modify-playback-state」を追加し、認証をより確実にする設定
+      authorization: {
+        params: {
+          scope: [
+            "user-read-email",
+            "user-read-private",
+            "user-read-currently-playing",
+            "user-read-playback-state",
+            "user-modify-playback-state", // 再生操作の権限も追加
+          ].join(" "),
+        },
+      },
     }),
   ],
   callbacks: {
