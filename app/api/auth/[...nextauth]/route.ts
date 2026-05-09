@@ -7,7 +7,6 @@ export const authOptions: NextAuthOptions = {
     SpotifyProvider({
       clientId: process.env.SPOTIFY_CLIENT_ID ?? "",
       clientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
-      // scopeに「user-modify-playback-state」を追加し、認証をより確実にする設定
       authorization: {
         params: {
           scope: [
@@ -15,8 +14,9 @@ export const authOptions: NextAuthOptions = {
             "user-read-private",
             "user-read-currently-playing",
             "user-read-playback-state",
-            "user-modify-playback-state", // 再生操作の権限も追加
+            "user-modify-playback-state",
           ].join(" "),
+          show_dialog: true, // ログイン時に必ず承認画面を出し、権限を強制更新させる
         },
       },
     }),
