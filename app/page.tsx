@@ -60,32 +60,40 @@ export default function Home() {
 
   // 2. Spotify再生状況取得ロジック (useCallbackで共通化)
   const getCurrentlyPlaying = useCallback(async () => {
-    if (!session?.accessToken) return;
-    
-    try {
-      const response = await fetch("https://api.spotify.com/v1/me/player/currently-playing", {
-        headers: { Authorization: `Bearer ${session.accessToken}` },
-        cache: "no-store",
-      });
+  if (!session?.accessToken) return;
+  
+  try {
+    const response = await fetch("https://api.spotify.com/v1/me/player/currently-playing", {
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+      cache: "no-store",
+    });
 
-      if (response.status === 200) {
-        const data = await response.json();
-        
-        // 曲が変わった時だけ処理をする
-        if (data.item.id !== trackInfo?.item?.id) {
-          setTrackInfo(data);
-          setGeniusUrl(""); // 一旦クリア
-          fetchLyrics(data.item.artists[0], data.item.name);
-        }
-      } else if (response.status === 204) {
-        setTrackInfo(null);
-        setLyrics("Spotifyで曲を再生してください");
+    console.log("ステータスコード:", response.status);
+
+    if (response.status === 200) {
+      // ここで1回だけ解析し、変数 data に入れる
+      const data = await response.json();
+      console.log("レスポンス内容:", data);
+      
+      // 曲が変わった時だけ処理をする
+      if (data.item?.id !== trackInfo?.item?.id) {
+        setTrackInfo(data);
+        setGeniusUrl(""); // 一旦クリア
+        fetchLyrics(data.item.artists[0].name, data.item.name);
       }
-    } catch (e) {
-      console.error("Spotify Error:", e);
+    } else if (response.status === 204) {
+      console.log("再生中の曲がありません（204 No Content）");
+      setTrackInfo(null);
+      setLyrics("Spotifyで曲を再生してください");
+    } else {
+      // 403などのエラー時もログが見れるようにする
+      const errorData = await response.text(); 
+      console.log("エラー内容:", errorData);
     }
-  }, [session, trackInfo, fetchLyrics]);
-
+  } catch (e) {
+    console.error("Spotify Error:", e);
+  }
+}, [session, trackInfo, fetchLyrics]);
   // 3. 自動更新（ポーリング）の設定
   useEffect(() => {
     if (!isClient || status !== "authenticated") return;
