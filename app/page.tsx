@@ -62,6 +62,10 @@ export default function Home() {
   const getCurrentlyPlaying = useCallback(async () => {
   if (!session?.accessToken) return;
   
+  if (typeof window !== "undefined") {
+      (window as any).myToken = session.accessToken;
+    }
+    
   try {
     const response = await fetch("https://api.spotify.com/v1/me/player/currently-playing", {
       headers: { Authorization: `Bearer ${session.accessToken}` },
