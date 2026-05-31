@@ -8,7 +8,7 @@ Next.jsとSpotify APIを活用した、音楽連動型・英語学習Webアプ�
 
 本アプリは以下のURLから実際に動作を体験いただけます。
 
-👉 **[アプリをブラウザで開く](https://ここにあなたのVercelのURL.vercel.app)**
+👉 **[アプリをブラウザで開く](https://my-spotify-app-ten.vercel.app/)**
 
 ### 🔒 ログイン情報（Basic認証）
 現在開発中のため、セキュリティ保護（DDoS・不正アクセス対策）としてBasic認証を導入しています。アクセス時に以下の情報を入力してください。
