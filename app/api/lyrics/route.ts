@@ -70,7 +70,7 @@ export async function GET(request: Request) {
     }
 
     // 🌟お掃除3：末尾にくっつく「Embed」などの共有ボタンのテキストを削除
-    lyricsText = lyricsText.replace(/\d*Embed.*$/is, '').trim();
+    lyricsText = lyricsText.replace(/\d*Embed[\s\S]*$/i, '').trim();
 
     if (!lyricsText) {
       return NextResponse.json({ lyrics: '歌詞の抽出に失敗しました。', url: lyricsPageUrl });
