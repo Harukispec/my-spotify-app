@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-export function middleware(req: NextRequest) {
+// ▼ ここを middleware から proxy に変更しました ▼
+export function proxy(req: NextRequest) {
   const basicAuth = req.headers.get('authorization');
 
   // 環境変数からIDとパスワードを取得（設定されていない場合は仮の user / pass123 になる）
@@ -31,7 +32,6 @@ export function middleware(req: NextRequest) {
 // パスワードを要求するページを指定
 export const config = {
   matcher: [
-    // システムファイル（画像など）を除き、サイト全体（/）にパスワードをかける
     '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 };
