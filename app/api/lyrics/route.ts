@@ -53,3 +53,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: '歌詞の取得中にエラーが発生しました', url: null }, { status: 500 });
   }
 }
+
+// Vercel強制デプロイ用のテスト書き込み
