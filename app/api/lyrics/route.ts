@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import * as cheerio from 'cheerio';
 
-export const dynamic = 'force-dynamic'; // キャッシュを強制無効化
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -47,26 +47,48 @@ export async function GET(request: Request) {
 
     const lyricsPageUrl = targetHit.result.url;
 
-    // 🌟改善1: 本物の人間に見せかけるために User-Agent をより強固に設定
-    const pageRes = await fetch(lyricsPageUrl, {
+    // ==========================================
+    // 🌟 最終奥義：ハイブリッド取得システム
+    // ==========================================
+    let html = "";
+    
+    // 1. まずは真正面からアクセスを試みる（ローカル環境用）
+    const directRes = await fetch(lyricsPageUrl, {
       headers: { 
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' 
       }
     });
 
-    // 🌟改善2: Genius側から弾かれた場合（403エラー等）、何が起きたか画面に表示させる
-    if (!pageRes.ok) {
+    if (directRes.ok) {
+      // 成功したらそのままHTMLを使う
+      html = await directRes.text();
+    } else if (directRes.status === 403) {
+      // 2. ブロックされたら、身代わりサーバー（AllOrigins）を経由して迂回取得する
+      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(lyricsPageUrl)}`;
+      const proxyRes = await fetch(proxyUrl);
+      
+      if (!proxyRes.ok) {
+        return NextResponse.json({ 
+          lyrics: 'プロキシを経由してもGeniusのセキュリティを突破できませんでした。', 
+          url: lyricsPageUrl 
+        });
+      }
+      
+      const proxyData = await proxyRes.json();
+      html = proxyData.contents; // 身代わりが取得したHTMLの中身を引き継ぐ
+    } else {
       return NextResponse.json({ 
-        lyrics: `Geniusのウェブページ取得に失敗しました (Status: ${pageRes.status})。\nVercelの本番サーバーがGeniusのセキュリティ(Cloudflare)にブロックされている可能性があります。`, 
+        lyrics: `不明なエラーが発生しました (Status: ${directRes.status})`, 
         url: lyricsPageUrl 
       });
     }
 
-    const html = await pageRes.text();
+    // ==========================================
+    // ✂️ 以降は今までと同じ（切り取り作業）
+    // ==========================================
     const $ = cheerio.load(html);
     let lyricsText = '';
     
-    // 🌟改善3: 3パターンの異なるHTML構造（ハサミの入れ方）を全て試す
     const containers = $('[data-lyrics-container="true"], div[class^="Lyrics__Container"], #lyrics-root');
     
     if (containers.length > 0) {
@@ -76,7 +98,6 @@ export async function GET(request: Request) {
         lyricsText += $(el).text() + '\n\n'; 
       });
     } else {
-      // 古いデザイン用の予備ハサミ
       lyricsText = $('.lyrics').text().trim();
     }
 
@@ -90,7 +111,7 @@ export async function GET(request: Request) {
     lyricsText = lyricsText.replace(/\d*Embed[\s\S]*$/i, '').trim();
 
     if (!lyricsText) {
-      return NextResponse.json({ lyrics: '歌詞ページの解析(切り取り)に失敗しました。ページ構造が特殊な可能性があります。', url: lyricsPageUrl });
+      return NextResponse.json({ lyrics: '歌詞ページの解析に失敗しました。', url: lyricsPageUrl });
     }
 
     return NextResponse.json({ lyrics: lyricsText, url: lyricsPageUrl });
