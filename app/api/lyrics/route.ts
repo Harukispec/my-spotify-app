@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import * as cheerio from 'cheerio';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,112 +11,45 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'アーティスト名と曲名が必要です' }, { status: 400 });
   }
 
+  // 余計な文字をカット
   const cleanTitle = title.split(/ - | \(| \[/)[0].trim();
-  const GeniusToken = "eZzkNT6GloftMmVYtlZxn79FlcM4IICPflAOebEWsQWLOME-3Ex873Zua8vAeKXE"; 
 
   try {
-    let query = encodeURIComponent(`${artist} ${cleanTitle}`);
-    let searchRes = await fetch(`https://api.genius.com/search?q=${query}&access_token=${GeniusToken}`);
-    let searchData = await searchRes.json();
-
-    if (!searchData.response.hits || searchData.response.hits.length === 0) {
-      query = encodeURIComponent(cleanTitle);
-      searchRes = await fetch(`https://api.genius.com/search?q=${query}&access_token=${GeniusToken}`);
-      searchData = await searchRes.json();
-    }
-
-    if (!searchData.response.hits || searchData.response.hits.length === 0) {
-      return NextResponse.json({ lyrics: `「${cleanTitle}」がGeniusで見つかりませんでした。`, url: null });
-    }
-
-    let targetHit = searchData.response.hits.find((hit: any) => {
-      if (hit.type !== 'song') return false;
-      const hitTitle = hit.result.title.toLowerCase();
-      const targetTitle = cleanTitle.toLowerCase();
-      return hitTitle.includes(targetTitle) || targetTitle.includes(hitTitle);
-    });
-
-    if (!targetHit) {
-      targetHit = searchData.response.hits.find((hit: any) => hit.type === 'song');
-    }
-
-    if (!targetHit) {
-      return NextResponse.json({ lyrics: '該当する曲のデータがありません。', url: null });
-    }
-
-    const lyricsPageUrl = targetHit.result.url;
-
-    // ==========================================
-    // 🌟 最終奥義：ハイブリッド取得システム
-    // ==========================================
-    let html = "";
+    // 🌟 新エンジン：LRCLIB APIに直接アクセス（スクレイピング不要！）
+    const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(cleanTitle)}`;
     
-    // 1. まずは真正面からアクセスを試みる（ローカル環境用）
-    const directRes = await fetch(lyricsPageUrl, {
-      headers: { 
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' 
-      }
+    // LRCLIBに「自分のアプリからのアクセスだよ」と身分証を見せる（ブロック防止）
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'SpotifyEnglishLearner/1.0.0' }
     });
 
-    if (directRes.ok) {
-      // 成功したらそのままHTMLを使う
-      html = await directRes.text();
-    } else if (directRes.status === 403) {
-      // 2. ブロックされたら、身代わりサーバー（AllOrigins）を経由して迂回取得する
-      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(lyricsPageUrl)}`;
-      const proxyRes = await fetch(proxyUrl);
-      
-      if (!proxyRes.ok) {
+    // Geniusで原文を確認するための検索リンクを生成（ボタン用）
+    const geniusSearchUrl = `https://genius.com/search?q=${encodeURIComponent(artist + ' ' + cleanTitle)}`;
+
+    if (!res.ok) {
+      if (res.status === 404) {
         return NextResponse.json({ 
-          lyrics: 'プロキシを経由してもGeniusのセキュリティを突破できませんでした。', 
-          url: lyricsPageUrl 
+          lyrics: `「${cleanTitle}」の歌詞がデータベースに見つかりませんでした。\n（マイナーな楽曲や、インストゥルメンタル曲の可能性があります）`, 
+          url: geniusSearchUrl 
         });
       }
-      
-      const proxyData = await proxyRes.json();
-      html = proxyData.contents; // 身代わりが取得したHTMLの中身を引き継ぐ
-    } else {
+      throw new Error('LRCLIB API Error');
+    }
+
+    const data = await res.json();
+
+    if (!data.plainLyrics) {
       return NextResponse.json({ 
-        lyrics: `不明なエラーが発生しました (Status: ${directRes.status})`, 
-        url: lyricsPageUrl 
+        lyrics: '歌詞が登録されていませんでした。', 
+        url: geniusSearchUrl 
       });
     }
 
-    // ==========================================
-    // ✂️ 以降は今までと同じ（切り取り作業）
-    // ==========================================
-    const $ = cheerio.load(html);
-    let lyricsText = '';
-    
-    const containers = $('[data-lyrics-container="true"], div[class^="Lyrics__Container"], #lyrics-root');
-    
-    if (containers.length > 0) {
-      containers.each((i, el) => {
-        $(el).find('br').replaceWith('\n');
-        $(el).find('div').prepend('\n'); 
-        lyricsText += $(el).text() + '\n\n'; 
-      });
-    } else {
-      lyricsText = $('.lyrics').text().trim();
-    }
-
-    lyricsText = lyricsText.replace(/\n{3,}/g, '\n\n').trim();
-
-    const firstBracketIndex = lyricsText.indexOf('[');
-    if (firstBracketIndex !== -1 && firstBracketIndex < 1000) {
-      lyricsText = lyricsText.substring(firstBracketIndex);
-    }
-
-    lyricsText = lyricsText.replace(/\d*Embed[\s\S]*$/i, '').trim();
-
-    if (!lyricsText) {
-      return NextResponse.json({ lyrics: '歌詞ページの解析に失敗しました。', url: lyricsPageUrl });
-    }
-
-    return NextResponse.json({ lyrics: lyricsText, url: lyricsPageUrl });
+    // 完璧に綺麗なテキストデータ（plainLyrics）をそのまま返す
+    return NextResponse.json({ lyrics: data.plainLyrics, url: geniusSearchUrl });
 
   } catch (error) {
-    console.error("Genius Scraping Error:", error);
+    console.error("Lyrics Fetch Error:", error);
     return NextResponse.json({ error: '歌詞の取得中にエラーが発生しました', url: null }, { status: 500 });
   }
 }
