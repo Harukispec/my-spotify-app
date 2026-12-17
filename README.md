@@ -6,7 +6,7 @@ Spotifyで聴いている曲の歌詞を自動で表示し、分からない単�
 
 ## アプリのURL・使い方
 
-- Vercelの公開先：[Spotify English Learner](https://my-spotify-app-ten.vercel.app/)（公開環境は現在一時停止中）
+- Vercelの公開先：[Spotify English Learner](https://my-spotify-app-ten.vercel.app/)
 - ローカル起動後：[http://127.0.0.1:3000](http://127.0.0.1:3000)（起動した端末で利用）
 
 1. アプリを開き、ブラウザの認証画面でアプリ用のユーザー名とパスワードを入力します。公開環境の認証情報は管理者から受け取ってください。ローカルで起動する場合は、自分で設定した認証情報を使います。
