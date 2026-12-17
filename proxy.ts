@@ -3,20 +3,18 @@ import type { NextRequest } from 'next/server';
 
 // ▼ ここを middleware から proxy に変更しました ▼
 export function proxy(req: NextRequest) {
-  const basicAuth = req.headers.get('authorization');
+  const user = process.env.BASIC_AUTH_USER;
+  const password = process.env.BASIC_AUTH_PASSWORD;
+  const authorization = req.headers.get('authorization');
+  const [scheme, encodedCredentials] = authorization?.split(' ') ?? [];
 
-  // 環境変数からIDとパスワードを取得（設定されていない場合は仮の user / pass123 になる）
-  const USER = process.env.BASIC_AUTH_USER || 'user';
-  const PASSWORD = process.env.BASIC_AUTH_PASSWORD || 'pass123';
-
-  if (basicAuth) {
-    const authValue = basicAuth.split(' ')[1];
-    // 送られてきた暗号を解読する
-    const [providedUser, providedPwd] = atob(authValue).split(':');
-
-    // IDとパスワードが一致したら画面を通す
-    if (providedUser === USER && providedPwd === PASSWORD) {
-      return NextResponse.next();
+  if (user && password && scheme?.toLowerCase() === 'basic' && encodedCredentials) {
+    try {
+      if (atob(encodedCredentials) === `${user}:${password}`) {
+        return NextResponse.next();
+      }
+    } catch {
+      // Malformed credentials receive the same response as missing credentials.
     }
   }
 
